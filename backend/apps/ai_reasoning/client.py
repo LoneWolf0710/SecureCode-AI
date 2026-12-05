@@ -251,4 +251,9 @@ def _call_openai(
     if response.status_code >= 400:
         raise LLMError(f"{config.provider} HTTP {response.status_code}: {response.text[:300]}")
     payload = response.json()
-    return payload["choices"][0]["message"]["content"] or ""
+    content = payload["choices"][0]["message"]["content"] or ""
+    if use_json_mode and content.strip() in {"", "{}", "[]"}:
+        fallback_resp = _post(False)
+        if fallback_resp.status_code < 400:
+            content = fallback_resp.json()["choices"][0]["message"]["content"] or content
+    return content

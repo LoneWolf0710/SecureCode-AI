@@ -67,10 +67,10 @@ CLOUD_PROVIDER_PRESETS = {
         "label": "NVIDIA NIM",
         "base_url": "https://integrate.api.nvidia.com/v1",
         "models": [
+            "nvidia/nemotron-3.5-bolt-e4b",
             "nvidia/nemotron-3.5-lightning-30b-a3b",
             "nvidia/nemotron-3.5-super-vl-120b-a12b",
             "mistralai/mistral-large-4-1t-a52b",
-            "z-ai/glm-5.3-flash",
         ],
     },
     "groq": {

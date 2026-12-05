@@ -197,10 +197,16 @@ class SubmissionAnalyticsView(IsOwnerOrReadOnlyMixin, APIView):
     def get(self, request):
         from apps.remediation.models import Patch, PatchStatus
         from apps.sandbox.models import SandboxRun
+        from apps.sandbox.runner import DockerSandboxExecutor
         from apps.scorecard.models import Scorecard
 
         subs = self._restrict_to_user(Submission.objects.all())
         sub_ids = list(subs.values_list("id", flat=True))
+
+        try:
+            docker_ok, docker_reason = DockerSandboxExecutor().available()
+        except Exception as exc:
+            docker_ok, docker_reason = False, str(exc)
 
         total_submissions = len(sub_ids)
         completed_submissions = subs.filter(status=SubmissionStatus.COMPLETED).count()
@@ -255,6 +261,100 @@ class SubmissionAnalyticsView(IsOwnerOrReadOnlyMixin, APIView):
             for r in runs
         ]
 
+        # Per-audit sandbox workflow & execution history (works with or without Docker)
+        recent_subs = list(
+            subs.prefetch_related("events", "findings__sandbox_runs", "findings__patches", "artifacts")
+            .order_by("-created_at")[:15]
+        )
+        audit_sandbox_history = []
+        for sub in recent_subs:
+            events = sorted(sub.events.all(), key=lambda e: e.created_at)
+            findings = list(sub.findings.all())
+            sub_runs = []
+            patch_checks = []
+            for f in findings:
+                for sr in f.sandbox_runs.all():
+                    sub_runs.append(
+                        {
+                            "id": str(sr.id),
+                            "finding_cwe": f.cwe_id,
+                            "target_file": f.file_path,
+                            "run_type": sr.run_type,
+                            "verdict": sr.verdict,
+                            "duration_ms": sr.duration_ms,
+                            "stdout_logs": sr.stdout_logs,
+                            "stderr_logs": sr.stderr_logs,
+                            "created_at": sr.created_at.isoformat(),
+                        }
+                    )
+                for p in f.patches.all():
+                    if p.status in {PatchStatus.VERIFIED, PatchStatus.FAILED} or p.error_message:
+                        patch_checks.append(
+                            {
+                                "id": str(p.id),
+                                "finding_cwe": f.cwe_id,
+                                "target_file": p.target_file,
+                                "status": p.status,
+                                "error_message": p.error_message,
+                                "created_at": p.created_at.isoformat(),
+                            }
+                        )
+
+            sandbox_ev = next(
+                (ev for ev in reversed(events) if ev.stage in {"sandbox_complete", "sandbox_skipped"}),
+                None,
+            )
+            ai_only_count = sum(1 for f in findings if f.source == "ai")
+            verified_count = sum(1 for f in findings if f.confidence == "verified")
+            pending_proof_count = sum(1 for f in findings if f.confidence == "pending_proof")
+
+            if sub_runs:
+                if any(r["verdict"] in {"EXPLOIT_CONFIRMED", "PATCH_VERIFIED"} for r in sub_runs):
+                    outcome = "verified"
+                else:
+                    outcome = "ran"
+            elif sandbox_ev and sandbox_ev.stage == "sandbox_skipped":
+                reason_lower = (sandbox_ev.message or "").lower()
+                outcome = "not_needed" if "no ai-only findings" in reason_lower else "skipped"
+            elif sub.status in {SubmissionStatus.QUEUED, SubmissionStatus.ANALYZING, SubmissionStatus.VERIFYING}:
+                outcome = "in_progress"
+            else:
+                outcome = "not_needed"
+
+            first_artifact = next(iter(sub.artifacts.all()), None)
+            display_title = (
+                sub.repo_url
+                or (first_artifact.file_path if first_artifact else None)
+                or f"{sub.language} {sub.source_type}"
+            )
+
+            audit_sandbox_history.append(
+                {
+                    "submission_id": str(sub.id),
+                    "title": display_title,
+                    "language": sub.language,
+                    "source_type": sub.source_type,
+                    "status": sub.status,
+                    "created_at": sub.created_at.isoformat(),
+                    "total_findings": len(findings),
+                    "ai_only_count": ai_only_count,
+                    "verified_count": verified_count,
+                    "pending_proof_count": pending_proof_count,
+                    "sandbox_outcome": outcome,
+                    "sandbox_summary": sandbox_ev.message if sandbox_ev else f"Current stage: {sub.stage}",
+                    "workflow_stages": [
+                        {
+                            "stage": ev.stage,
+                            "message": ev.message,
+                            "created_at": ev.created_at.isoformat(),
+                        }
+                        for ev in events
+                    ],
+                    "runs": sorted(sub_runs, key=lambda r: r["created_at"], reverse=True),
+                    "patch_verifications": sorted(patch_checks, key=lambda p: p["created_at"], reverse=True),
+                }
+            )
+
         return Response(
             {
                 "total_submissions": total_submissions,
@@ -264,6 +364,11 @@ class SubmissionAnalyticsView(IsOwnerOrReadOnlyMixin, APIView):
                 "verified_patches": verified_patches,
                 "weekly_velocity": weekly_velocity,
                 "recent_sandbox_runs": recent_sandbox_runs,
+                "sandbox_status": {
+                    "available": docker_ok,
+                    "reason": docker_reason,
+                },
+                "audit_sandbox_history": audit_sandbox_history,
             },
             status=status.HTTP_200_OK,
         )

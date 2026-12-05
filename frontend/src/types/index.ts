@@ -84,6 +84,45 @@ export interface SandboxRun {
   created_at: string;
 }
 
+export interface AuditSandboxHistoryItem {
+  submission_id: string;
+  title: string;
+  language: string;
+  source_type: string;
+  status: string;
+  created_at: string;
+  total_findings: number;
+  ai_only_count: number;
+  verified_count: number;
+  pending_proof_count: number;
+  sandbox_outcome: "verified" | "ran" | "skipped" | "not_needed" | "in_progress";
+  sandbox_summary: string;
+  workflow_stages: Array<{
+    stage: string;
+    message: string;
+    created_at: string;
+  }>;
+  runs: Array<{
+    id: string;
+    finding_cwe: string;
+    target_file: string;
+    run_type: string;
+    verdict: string;
+    duration_ms: number;
+    stdout_logs: string;
+    stderr_logs: string;
+    created_at: string;
+  }>;
+  patch_verifications: Array<{
+    id: string;
+    finding_cwe: string;
+    target_file: string;
+    status: string;
+    error_message: string;
+    created_at: string;
+  }>;
+}
+
 export interface SubmissionAnalytics {
   total_submissions: number;
   completed_submissions: number;
@@ -102,6 +141,11 @@ export interface SubmissionAnalytics {
     stderr_logs: string;
     created_at: string;
   }>;
+  sandbox_status?: {
+    available: boolean;
+    reason: string;
+  };
+  audit_sandbox_history?: AuditSandboxHistoryItem[];
 }
 
 export interface Finding {

@@ -1073,55 +1073,237 @@ export const Dashboard: React.FC<DashboardProps> = ({
         {/* SECTION 4: SANDBOX RUNNER */}
         {currentSection === "sandbox" && (
           <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5">
-            <div className="pb-3 border-b border-border">
-              <h1 className="text-2xl font-bold font-display text-foreground">
-                Docker Micro-Sandbox Lab
-              </h1>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Ephemeral network-isolated (--network none, 512MB RAM, 1 vCPU) container harness logs.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-border">
+              <div>
+                <h1 className="text-2xl font-bold font-display text-foreground">
+                  Docker Micro-Sandbox Lab
+                </h1>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Per-audit sandbox workflow, verification history, and isolated container logs (--network none, 512MB RAM, 10s cap).
+                </p>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-3 py-1 rounded-full ${
+                  analytics?.sandbox_status?.available
+                    ? "bg-[#1AA053]/15 text-[#1AA053] dark:text-emerald-400"
+                    : "bg-[#F16A1B]/15 text-[#F16A1B]"
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    analytics?.sandbox_status?.available ? "bg-[#1AA053]" : "bg-[#F16A1B]"
+                  }`}
+                />
+                {analytics?.sandbox_status?.available
+                  ? "Docker Engine Online"
+                  : "Docker Engine Offline (Graceful Fallback)"}
+              </span>
             </div>
 
-            {analytics?.recent_sandbox_runs && analytics.recent_sandbox_runs.length > 0 ? (
+            {/* Sandbox Workflow Overview Strip */}
+            <Card className="border-border bg-card">
+              <CardContent className="p-4">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground mb-3">
+                  Sandbox Verification Workflow
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-lg border border-border bg-muted/20 p-3">
+                    <div className="font-mono font-bold text-primary mb-1">1. Candidate Queue</div>
+                    <div className="text-muted-foreground">
+                      Selects uncorroborated <code className="text-foreground">ai_only</code> flaws or AST patches requesting proof.
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-muted/20 p-3">
+                    <div className="font-mono font-bold text-primary mb-1">2. Harness Synthesis</div>
+                    <div className="text-muted-foreground">
+                      Generates a deterministic <code className="text-foreground">pytest</code> / <code className="text-foreground">jest</code> exploit test with network banned.
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-muted/20 p-3">
+                    <div className="font-mono font-bold text-primary mb-1">3. Ephemeral Container</div>
+                    <div className="text-muted-foreground">
+                      Runs read-only at <code className="text-foreground">/sandbox/work</code> with <code className="text-foreground">--network none</code>, 512MB RAM, 10s kill.
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-muted/20 p-3">
+                    <div className="font-mono font-bold text-primary mb-1">4. Verdict &amp; Audit Log</div>
+                    <div className="text-muted-foreground">
+                      Upgrades confirmed exploits to <code className="text-foreground">verified</code> or logs <code className="text-foreground">sandbox_skipped</code> safely.
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Per-Audit Sandbox History */}
+            {analytics?.audit_sandbox_history && analytics.audit_sandbox_history.length > 0 ? (
               <div className="space-y-4">
-                {analytics.recent_sandbox_runs.map((run) => (
-                  <Card key={run.id} className="border-border bg-card overflow-hidden">
-                    <CardHeader className="py-3 px-5 border-b border-border bg-muted/30 flex flex-row items-center justify-between font-mono text-xs">
-                      <div className="flex items-center gap-2 font-semibold text-foreground">
-                        <Terminal className="size-4 text-primary" />
-                        <span>
-                          {run.finding_cwe} &middot; {run.target_file} ({run.run_type})
-                        </span>
-                      </div>
-                      <span
-                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                          run.verdict === "PATCH_VERIFIED"
-                            ? "bg-[#1AA053]/15 text-[#1AA053] dark:text-emerald-400"
-                            : run.verdict === "EXPLOIT_CONFIRMED"
-                            ? "bg-[#C03221]/15 text-[#C03221] dark:text-[#FC5A5A]"
-                            : "bg-secondary text-primary"
-                        }`}
-                      >
-                        {run.verdict} ({run.duration_ms}ms)
-                      </span>
-                    </CardHeader>
-                    <CardContent className="p-4 bg-[#111113] text-zinc-200 font-mono text-xs space-y-1.5">
-                      {run.stdout_logs && (
-                        <pre className="whitespace-pre-wrap text-emerald-400">{run.stdout_logs}</pre>
-                      )}
-                      {run.stderr_logs && (
-                        <pre className="whitespace-pre-wrap text-[#FC5A5A]">{run.stderr_logs}</pre>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
+                {analytics.audit_sandbox_history.map((item) => {
+                  const badgeStyle =
+                    item.sandbox_outcome === "verified"
+                      ? "bg-[#1AA053]/15 text-[#1AA053] dark:text-emerald-400"
+                      : item.sandbox_outcome === "ran"
+                      ? "bg-primary/15 text-primary"
+                      : item.sandbox_outcome === "skipped"
+                      ? "bg-[#F16A1B]/15 text-[#F16A1B]"
+                      : "bg-secondary text-muted-foreground";
+
+                  const badgeLabel =
+                    item.sandbox_outcome === "verified"
+                      ? "SANDBOX VERIFIED"
+                      : item.sandbox_outcome === "ran"
+                      ? "CONTAINER EXECUTED"
+                      : item.sandbox_outcome === "skipped"
+                      ? "SKIPPED (DOCKER OFFLINE)"
+                      : item.sandbox_outcome === "in_progress"
+                      ? "RUNNING"
+                      : "NO AI-ONLY CANDIDATES";
+
+                  return (
+                    <Card key={item.submission_id} className="border-border bg-card overflow-hidden">
+                      <CardHeader className="py-3 px-5 border-b border-border bg-muted/30 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Terminal className="size-4 text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <div className="font-mono font-semibold text-xs text-foreground truncate">
+                              {item.title}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {item.language} &middot; {item.source_type} &middot;{" "}
+                              {new Date(item.created_at).toLocaleString()}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full ${badgeStyle}`}>
+                            {badgeLabel}
+                          </span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => onSelectSubmission(item.submission_id, "detail")}
+                          >
+                            Inspect Audit
+                          </Button>
+                        </div>
+                      </CardHeader>
+
+                      <CardContent className="p-4 space-y-3">
+                        {/* Audit Metrics & Outcome Summary */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                            <span className="px-2 py-0.5 rounded bg-muted text-foreground">
+                              Findings: {item.total_findings}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-muted text-foreground">
+                              AI-Only: {item.ai_only_count}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-[#1AA053]/15 text-[#1AA053] dark:text-emerald-400">
+                              Verified: {item.verified_count}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                              Pending Proof: {item.pending_proof_count}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-mono text-muted-foreground">
+                            {item.sandbox_summary}
+                          </span>
+                        </div>
+
+                        {/* Stage-by-Stage Workflow Trail */}
+                        {item.workflow_stages.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            {item.workflow_stages.map((ev, idx) => (
+                              <React.Fragment key={`${item.submission_id}-${idx}`}>
+                                <span
+                                  title={ev.message}
+                                  className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                                    ev.stage === "sandbox_complete" || ev.stage === "completed"
+                                      ? "border-[#1AA053]/40 bg-[#1AA053]/10 text-[#1AA053] dark:text-emerald-400"
+                                      : ev.stage === "sandbox_skipped"
+                                      ? "border-[#F16A1B]/40 bg-[#F16A1B]/10 text-[#F16A1B]"
+                                      : "border-border bg-muted/40 text-foreground"
+                                  }`}
+                                >
+                                  {ev.stage}
+                                </span>
+                                {idx < item.workflow_stages.length - 1 && (
+                                  <span className="text-muted-foreground text-[10px]">&rarr;</span>
+                                )}
+                              </React.Fragment>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Container Runs (when Docker executed) */}
+                        {item.runs.length > 0 && (
+                          <div className="space-y-2 pt-1">
+                            {item.runs.map((run) => (
+                              <div
+                                key={run.id}
+                                className="rounded-md border border-border bg-[#111113] p-3 font-mono text-xs space-y-1.5"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-200">
+                                  <span>
+                                    {run.finding_cwe} &middot; {run.target_file} ({run.run_type})
+                                  </span>
+                                  <span className="text-[11px] text-emerald-400">
+                                    {run.verdict} ({run.duration_ms}ms)
+                                  </span>
+                                </div>
+                                {run.stdout_logs && (
+                                  <pre className="whitespace-pre-wrap text-emerald-400 text-[11px]">
+                                    {run.stdout_logs}
+                                  </pre>
+                                )}
+                                {run.stderr_logs && (
+                                  <pre className="whitespace-pre-wrap text-[#FC5A5A] text-[11px]">
+                                    {run.stderr_logs}
+                                  </pre>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Patch Verification Attempts */}
+                        {item.patch_verifications.length > 0 && (
+                          <div className="space-y-1.5 pt-1">
+                            {item.patch_verifications.map((pv) => (
+                              <div
+                                key={pv.id}
+                                className="rounded-md border border-border bg-muted/20 px-3 py-2 font-mono text-[11px] flex flex-wrap items-center justify-between gap-2"
+                              >
+                                <span className="text-foreground">
+                                  Patch Verify: {pv.finding_cwe} &middot; {pv.target_file}
+                                </span>
+                                <span
+                                  className={
+                                    pv.status === "verified"
+                                      ? "text-[#1AA053] dark:text-emerald-400"
+                                      : "text-[#F16A1B]"
+                                  }
+                                >
+                                  {pv.status === "verified"
+                                    ? "PATCH_VERIFIED"
+                                    : pv.error_message || pv.status}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             ) : (
               <Card className="border-border bg-card overflow-hidden">
                 <CardHeader className="py-3 px-5 border-b border-border bg-muted/30 flex flex-row items-center justify-between font-mono text-xs">
                   <div className="flex items-center gap-2 font-semibold text-foreground">
                     <Terminal className="size-4 text-primary" />
-                    <span>sandbox-harness:no-runs-recorded-yet</span>
+                    <span>sandbox-harness:no-audits-recorded-yet</span>
                   </div>
                   <span className="text-[11px] font-semibold bg-secondary text-primary px-2.5 py-0.5 rounded-full">
                     ISOLATED: --network none
@@ -1129,10 +1311,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </CardHeader>
                 <CardContent className="p-5 bg-[#111113] text-zinc-200 font-mono text-xs space-y-2 leading-relaxed">
                   <p className="text-zinc-400">
-                    # No ephemeral container runs logged in your workspace yet.
+                    # No audits have run in your workspace yet.
                   </p>
                   <p className="text-[#85F4FA]">
-                    # Submit an audit with AI-only findings or verify a patch in Docker to stream container logs here.
+                    # Submit an audit to track its sandbox workflow, AI-only checks, and container logs here.
                   </p>
                 </CardContent>
               </Card>

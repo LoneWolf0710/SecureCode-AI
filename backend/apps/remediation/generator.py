@@ -182,8 +182,9 @@ def _deterministic_fallback_patch(finding, target_source: str, language: str) ->
             except Exception:
                 pass
 
-    # 5. Insecure Deserialization (CWE-502)
-    if cwe == "CWE-502":
+    # 5. Insecure Deserialization / pickle module (CWE-502 or Bandit B403)
+    title_lower = (getattr(finding, "title", "") or "").lower()
+    if cwe == "CWE-502" or "pickle" in title_lower:
         m_pickle = re.search(r'([ \t]*[a-zA-Z0-9_]+\s*=\s*pickle\.loads\(([a-zA-Z0-9_]+)\))', target_source)
         if m_pickle:
             full_match = m_pickle.group(1)
@@ -194,6 +195,16 @@ def _deterministic_fallback_patch(finding, target_source: str, language: str) ->
                 return GeneratedPatch(full_match, safe_block, "Replaced unsafe pickle deserialization with safe JSON parsing.", res)
             except Exception:
                 pass
+        # Unused/standalone `import pickle` flagged by Bandit B403
+        if "pickle." not in target_source and re.search(r'(?m)^import pickle\r?\n', target_source):
+            m_imp = re.search(r'(?m)^(import pickle\r?\n)', target_source)
+            if m_imp:
+                search = m_imp.group(1)
+                try:
+                    res = apply_search_replace(target_source, search, "", target_language=language)
+                    return GeneratedPatch(search, "", "Removed unused insecure `import pickle` flagged by static analysis.", res)
+                except Exception:
+                    pass
 
     return None
 

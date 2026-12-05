@@ -25,6 +25,30 @@ from .verification import verify_patch
 logger = logging.getLogger(__name__)
 
 
+def _recompute_and_save_scorecard(submission: Submission) -> float | None:
+    """Ensure Scorecard is persisted with the latest findings and artifacts after patching."""
+    try:
+        submission.refresh_from_db()
+        res = compute_scorecard(submission)
+        Scorecard.objects.update_or_create(
+            submission=submission,
+            defaults={
+                "composite_score": res.composite_score,
+                "security_score": res.security.score,
+                "maintainability_score": res.maintainability.score,
+                "efficiency_score": res.efficiency.score,
+                "architecture_score": res.architecture.score,
+                "edge_case_score": res.edge_case.score,
+                "rubric_summary": res.rubric_summary,
+            },
+        )
+        return res.composite_score
+    except Exception:
+        logger.warning("Failed to recompute scorecard for submission %s", submission.pk, exc_info=True)
+        sc = Scorecard.objects.filter(submission=submission).first()
+        return sc.composite_score if sc else None
+
+
 class RemediateFindingView(APIView):
     """POST /api/findings/:id/remediate — generate a verified search-and-replace patch."""
 
@@ -172,12 +196,7 @@ class ApplyPatchView(APIView):
 
         # Re-run analysis + deterministic scorecard so updated scores reflect the fix
         run_static_scan.delay(str(finding.submission_id))
-        finding.submission.refresh_from_db()
-        composite_score = None
-        try:
-            composite_score = finding.submission.scorecard.composite_score
-        except Exception:
-            composite_score = None
+        composite_score = _recompute_and_save_scorecard(finding.submission)
 
         return Response(
             {
@@ -324,9 +343,9 @@ class RemediateAllView(APIView):
 
             run_static_scan.delay(str(submission.pk))
 
-        submission.refresh_from_db()
-        updated_sc = Scorecard.objects.filter(submission=submission).first()
-        score_after = updated_sc.composite_score if updated_sc else compute_scorecard(submission).composite_score
+        score_after = _recompute_and_save_scorecard(submission)
+        if score_after is None:
+            score_after = score_before
 
         return Response(
             {

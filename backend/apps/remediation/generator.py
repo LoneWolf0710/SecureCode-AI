@@ -212,10 +212,22 @@ def build_patch_prompt(finding, target_source: str, language: str) -> str:
     )
 
 
-def build_retry_prompt(prompt: str, error: str) -> str:
+def build_retry_prompt(prompt: str, error: str, target_source: str = "", finding=None) -> str:
+    hint = ""
+    if target_source and finding is not None:
+        lines = target_source.splitlines()
+        start = max(0, int(getattr(finding, "line_start", 1)) - 4)
+        end = min(len(lines), int(getattr(finding, "line_end", start + 1)) + 4)
+        exact_slice = "\n".join(lines[start:end])
+        if exact_slice:
+            hint = (
+                "\n\nHere are the EXACT verbatim lines from the file around the flaw "
+                "(copy `search_block` directly from this block with exact whitespace):\n"
+                f"```\n{exact_slice}\n```"
+            )
     return (
         f"{prompt}\n\n"
-        f"Your previous patch was rejected: {error}\n"
+        f"Your previous patch was rejected: {error}{hint}\n"
         "Please provide a corrected JSON object with a verbatim, unique search_block "
         "and syntactically valid replace_block."
     )
@@ -274,7 +286,7 @@ def generate_patch(
     finding,
     target_source: str,
     language: str,
-    max_retries: int = 1,
+    max_retries: int = 2,
 ) -> GeneratedPatch:
     """Generate and validate a search-and-replace patch via LLM, with deterministic fallback."""
     if not llm_available():
@@ -291,7 +303,11 @@ def generate_patch(
 
     for attempt in range(max_retries + 1):
         try:
-            full_prompt = build_retry_prompt(prompt, last_error) if last_error else prompt
+            full_prompt = (
+                build_retry_prompt(prompt, last_error, target_source, finding)
+                if last_error
+                else prompt
+            )
             reply = complete(SYSTEM_PROMPT, full_prompt)
             data = parse_response(reply)
             if not isinstance(data, dict):

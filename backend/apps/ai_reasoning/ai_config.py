@@ -196,6 +196,16 @@ def get_effective_settings_payload() -> dict[str, Any]:
     anthropic_key = rt.get("anthropic_api_key") or getattr(settings, "ANTHROPIC_API_KEY", "") or ""
     local_key = rt.get("local_api_key") or ""
 
+    env_openai_base = getattr(settings, "AI_OPENAI_BASE_URL", DEFAULT_OPENAI_BASE)
+    env_openai_model = getattr(settings, "AI_MODEL_OPENAI", "gpt-4o")
+    openai_base_url = rt.get("openai_base_url") or env_openai_base
+    openai_model = rt.get("openai_model") or env_openai_model
+    # Avoid stale OpenAI defaults shadowing an OpenRouter key/base from .env
+    if openai_key.startswith("sk-or-") and openai_base_url == DEFAULT_OPENAI_BASE and "openrouter.ai" in env_openai_base:
+        openai_base_url = env_openai_base
+        if openai_model == "gpt-4o" and env_openai_model:
+            openai_model = env_openai_model
+
     mode = str(rt.get("mode") or getattr(settings, "AI_PROVIDER", "auto") or "auto").strip().lower()
     active = resolve_provider()
 
@@ -207,8 +217,8 @@ def get_effective_settings_payload() -> dict[str, Any]:
         "lmstudio_model": rt.get("lmstudio_model") or "",
         "local_base_url": rt.get("local_base_url") or "http://127.0.0.1:8080/v1",
         "local_model": rt.get("local_model") or "",
-        "openai_base_url": rt.get("openai_base_url") or getattr(settings, "AI_OPENAI_BASE_URL", DEFAULT_OPENAI_BASE),
-        "openai_model": rt.get("openai_model") or getattr(settings, "AI_MODEL_OPENAI", "gpt-4o"),
+        "openai_base_url": openai_base_url,
+        "openai_model": openai_model,
         "anthropic_model": rt.get("anthropic_model") or getattr(settings, "AI_MODEL_ANTHROPIC", "claude-3-5-sonnet-latest"),
         "json_mode": bool(rt["json_mode"]) if "json_mode" in rt else bool(getattr(settings, "AI_OPENAI_JSON_MODE", True)),
         "max_tokens": int(rt.get("max_tokens") or getattr(settings, "AI_MAX_TOKENS", 4096)),

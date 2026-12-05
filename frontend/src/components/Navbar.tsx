@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, Cpu, KeyRound, Lock } from "lucide-react";
-import { User } from "../types";
+import { api } from "../api/client";
+import { AISettings, User } from "../types";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { HopeLogoMark } from "./HopeBrand";
@@ -25,7 +26,26 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenLockSettings,
 }) => {
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [aiSettings, setAiSettings] = useState<AISettings | null>(null);
   const isAssessment = currentPath.endsWith("/assessment");
+
+  useEffect(() => {
+    api.ai.getSettings().then(setAiSettings).catch(() => null);
+  }, []);
+
+  const aiLabel = (() => {
+    const act = aiSettings?.active;
+    if (!act?.available) return "AI Engine";
+    const url = (act.base_url || "").toLowerCase();
+    if (act.is_offline) {
+      return `${act.provider === "lmstudio" ? "LM Studio" : act.provider === "local" ? "Local AI" : "Ollama"} Offline`;
+    }
+    if (url.includes("openrouter.ai")) return "OpenRouter Online";
+    if (url.includes("groq.com")) return "Groq Online";
+    if (url.includes("nvidia.com")) return "NVIDIA NIM Online";
+    if (act.provider === "anthropic") return "Claude Online";
+    return "OpenAI Online";
+  })();
 
   return (
     <header className="sticky top-0 z-40 h-[72px] bg-card border-b border-border px-4 sm:px-6 flex items-center shadow-sm">
@@ -76,10 +96,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             size="sm"
             onClick={() => setAiModalOpen(true)}
             className="h-8 px-2.5 gap-1.5 text-xs border-border"
-            title="AI Engine & Offline Models"
+            title={
+              aiSettings?.active?.available
+                ? `${aiLabel}: ${aiSettings.active.model}`
+                : "AI Engine & Offline Models"
+            }
           >
-            <Cpu className="w-3.5 h-3.5 text-primary" />
-            <span className="hidden sm:inline">AI Engine</span>
+            {aiSettings?.active?.available ? (
+              <span className="w-2 h-2 rounded-full bg-[#1AA053] shrink-0" />
+            ) : (
+              <Cpu className="w-3.5 h-3.5 text-primary" />
+            )}
+            <span className="hidden sm:inline">{aiLabel}</span>
           </Button>
 
           {onLockClick && (
@@ -124,7 +152,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </div>
-      <AISettingsModal isOpen={aiModalOpen} onClose={() => setAiModalOpen(false)} />
+      <AISettingsModal
+        isOpen={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        onSaved={(saved) => setAiSettings(saved)}
+      />
     </header>
   );
 };

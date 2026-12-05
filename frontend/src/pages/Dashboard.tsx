@@ -447,14 +447,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
               variant="outline"
               size="sm"
               onClick={() => setIsAIModalOpen(true)}
-              className="h-9 px-3 gap-1.5 text-xs font-medium rounded-lg border-border"
+              className="h-9 px-3 gap-2 text-xs font-medium rounded-lg border-border"
               title="Configure Offline (Ollama / LM Studio) or Online AI Models"
             >
-              <Cpu className="size-3.5 text-primary" />
+              {aiSettings?.active?.available ? (
+                <span className="w-2 h-2 rounded-full bg-[#1AA053] shrink-0" />
+              ) : (
+                <Cpu className="size-3.5 text-muted-foreground shrink-0" />
+              )}
               <span className="hidden lg:inline">
-                {aiSettings?.active?.available
-                  ? `${aiSettings.active.is_offline ? "Offline" : "Cloud"}: ${aiSettings.active.model || aiSettings.active.provider}`
-                  : "AI Engine (Static)"}
+                {(() => {
+                  const act = aiSettings?.active;
+                  if (!act?.available) return "AI Engine (Static Only)";
+                  const url = (act.base_url || "").toLowerCase();
+                  const label = act.is_offline
+                    ? `${act.provider === "lmstudio" ? "LM Studio" : act.provider === "local" ? "Local" : "Ollama"} Offline`
+                    : url.includes("openrouter.ai")
+                    ? "OpenRouter Online"
+                    : url.includes("groq.com")
+                    ? "Groq Online"
+                    : url.includes("nvidia.com")
+                    ? "NVIDIA NIM Online"
+                    : act.provider === "anthropic"
+                    ? "Claude Online"
+                    : "OpenAI Online";
+                  return `${label}: ${act.model || act.provider}`;
+                })()}
               </span>
               <span className="lg:hidden">AI</span>
             </Button>

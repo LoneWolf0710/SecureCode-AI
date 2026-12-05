@@ -44,6 +44,7 @@ export const SubmissionDetail: React.FC<SubmissionDetailProps> = ({
   const [workspaceTab, setWorkspaceTab] = useState<"findings" | "explorer">("findings");
   const [batchFixing, setBatchFixing] = useState(false);
   const [batchResult, setBatchResult] = useState<BatchRemediateResult | null>(null);
+  const [patchNotice, setPatchNotice] = useState<{ file: string; score: number | null } | null>(null);
 
   // Filter states
   const [filterSeverity, setFilterSeverity] = useState<string>("");
@@ -278,6 +279,34 @@ export const SubmissionDetail: React.FC<SubmissionDetailProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Single Patch Applied Confirmation Banner */}
+      {patchNotice && (
+        <div className="hope-card p-4 bg-[#1AA053]/10 border-[#1AA053]/30 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-[#1AA053]/20 text-[#1AA053]">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-bold text-foreground">
+                Patch Applied &amp; Re-Audited: <span className="font-mono">{patchNotice.file}</span>
+              </div>
+              <div className="text-muted-foreground mt-0.5 font-mono">
+                {patchNotice.score !== null
+                  ? `Updated 5D Composite Score: ${patchNotice.score.toFixed(1)} / 100`
+                  : "Findings and 5D Scorecard have been refreshed."}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPatchNotice(null)}
+            className="text-xs text-muted-foreground hover:text-foreground font-medium"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Batch Remediation Summary Banner */}
       {batchResult && (
@@ -613,7 +642,11 @@ export const SubmissionDetail: React.FC<SubmissionDetailProps> = ({
                   setSelectedPatch(newPatch);
                   setPatches((prev) => [newPatch, ...prev]);
                 }}
-                onPatchApplied={() => {
+                onPatchApplied={(res) => {
+                  setPatchNotice({
+                    file: selectedFinding.file_path,
+                    score: typeof res?.composite_score === "number" ? res.composite_score : null,
+                  });
                   setSelectedFinding(null);
                   loadData();
                 }}

@@ -378,6 +378,11 @@ def generate_patch(
             search_block, replace_block = _align_search_block(
                 target_source, search_block, replace_block
             )
+            if search_block.strip() == replace_block.strip():
+                raise PatchError(
+                    "invalid_patched_syntax",
+                    "replace_block is identical to search_block; make an actual security fix (e.g. remove unsafe import or call)",
+                )
 
             # Apply and validate syntax
             patch_result = apply_search_replace(

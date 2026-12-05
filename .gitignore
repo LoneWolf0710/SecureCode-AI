@@ -1,0 +1,49 @@
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Django
+backend/db.sqlite3
+*.sqlite3
+*.db
+backend/staticfiles/
+backend/*.log
+backend/build/
+backend/dist/
+backend/.securecode_ai_settings.json
+backend/.eslint-tool/node_modules/
+src-tauri/target/
+src-tauri/resources/
+src-tauri/gen/schemas/
+local_settings.py
+
+# Design binaries & local agent state
+Hope UI - Design Files/
+.freebuff/
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Node (Phase 5)
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Scratch
+resp.html
+*.tmp

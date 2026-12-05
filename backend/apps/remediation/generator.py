@@ -10,11 +10,13 @@ Returned blocks are verified against the target file source using
 """
 from __future__ import annotations
 
+import json
 import logging
+import re
 from dataclasses import dataclass
 
 from apps.ai_reasoning.client import LLMError, complete, llm_available
-from apps.ai_reasoning.validation import parse_response
+from apps.ai_reasoning.validation import AISchemaError, parse_response
 
 from .patches import PatchError, PatchResult, apply_search_replace
 
@@ -290,6 +292,49 @@ def _align_search_block(
     return search_block, replace_block
 
 
+def _parse_patch_reply(reply: str) -> dict:
+    """Parse patch JSON, recovering from literal newlines or unescaped inner quotes."""
+    try:
+        return parse_response(reply)
+    except AISchemaError:
+        pass
+
+    stripped = re.sub(r"^```(?:json)?\s*|\s*```$", "", (reply or "").strip(), flags=re.IGNORECASE).strip()
+    start = stripped.find("{")
+    end = stripped.rfind("}")
+    candidate = stripped[start : end + 1] if start >= 0 and end > start else stripped
+    try:
+        obj = json.loads(candidate, strict=False)
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+
+    # Recover search_block / replace_block / explanation split by JSON key boundaries
+    pat = re.compile(
+        r'"search_block"\s*:\s*"([\s\S]*?)"\s*,\s*"replace_block"\s*:\s*"([\s\S]*?)"'
+        r'(?:\s*,\s*"explanation"\s*:\s*"([\s\S]*?)")?\s*\}',
+    )
+    m = pat.search(candidate)
+    if m:
+        def _unescape(val: str) -> str:
+            return (
+                val.replace('\\"', '"')
+                .replace("\\n", "\n")
+                .replace("\\r", "\r")
+                .replace("\\t", "\t")
+                .replace("\\\\", "\\")
+            )
+
+        return {
+            "search_block": _unescape(m.group(1)),
+            "replace_block": _unescape(m.group(2)),
+            "explanation": _unescape(m.group(3) or ""),
+        }
+
+    return parse_response(reply)
+
+
 def generate_patch(
     finding,
     target_source: str,
@@ -317,7 +362,7 @@ def generate_patch(
                 else prompt
             )
             reply = complete(SYSTEM_PROMPT, full_prompt)
-            data = parse_response(reply)
+            data = _parse_patch_reply(reply)
             if not isinstance(data, dict):
                 raise PatchError("invalid_patched_syntax", "Model did not return a JSON object")
 

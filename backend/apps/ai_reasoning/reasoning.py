@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from apps.static_crosscheck.normalize import NormalizedFinding
@@ -61,10 +62,21 @@ def run_ai_reasoning(
     analyzed = 0
     seen: set[tuple[str, str, int]] = set()
 
-    for chunk in chunks:
+    def _run_one(chunk: CodeChunk):
         try:
-            raw_findings = _analyze_chunk(chunk, retries)
+            return chunk, _analyze_chunk(chunk, retries), None
         except (AISchemaError, LLMError) as exc:
+            return chunk, None, exc
+
+    max_workers = min(4, len(chunks))
+    if max_workers <= 1:
+        chunk_results = [_run_one(chunk) for chunk in chunks]
+    else:
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            chunk_results = list(pool.map(_run_one, chunks))
+
+    for chunk, raw_findings, exc in chunk_results:
+        if exc is not None or raw_findings is None:
             logger.warning(
                 "AI reasoning skipped %s:%s-%s: %s",
                 chunk.file_path,

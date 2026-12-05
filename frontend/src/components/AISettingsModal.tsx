@@ -45,9 +45,10 @@ const DEFAULT_CLOUD_PRESETS: Record<string, { label: string; base_url: string; m
     label: "NVIDIA NIM",
     base_url: "https://integrate.api.nvidia.com/v1",
     models: [
-      "qwen/qwen2.5-coder-32b-instruct",
-      "meta/llama-3.3-70b-instruct",
-      "deepseek-ai/deepseek-r1",
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "mistralai/mistral-large-4-1t-a52b",
+      "z-ai/glm-5.3-flash",
     ],
   },
   groq: {

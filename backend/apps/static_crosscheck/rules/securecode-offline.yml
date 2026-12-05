@@ -1,0 +1,176 @@
+rules:
+  # --- Injection -----------------------------------------------------------
+  - id: python-sqli-string-concat
+    languages: [python]
+    severity: ERROR
+    message: Possible SQL injection via string-built query (CWE-89).
+    metadata:
+      cwe: CWE-89
+      owasp: A03:2021 - Injection
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $CUR.execute("..." + $X)
+          - pattern: |
+              $CUR.execute(f"...")
+          - pattern: |
+              $CUR.execute("... % ... " % ...)
+          - pattern: |
+              $CUR.execute("..." .format(...))
+          - pattern: |
+              $Q = f"..."
+              ...
+              $CUR.execute($Q)
+          - pattern: |
+              $Q = "..." + $X
+              ...
+              $CUR.execute($Q)
+
+  - id: python-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: Use of eval/exec on dynamic input enables code injection (CWE-94).
+    metadata:
+      cwe: CWE-94
+      owasp: A03:2021 - Injection
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: eval("..." + $X)
+      - pattern: exec("..." + $X)
+
+  - id: python-os-command-injection
+    languages: [python]
+    severity: ERROR
+    message: Shell command built from external input (CWE-78).
+    metadata:
+      cwe: CWE-78
+      owasp: A03:2021 - Injection
+    pattern-either:
+      - pattern: os.system("..." + $X)
+      - pattern: os.popen($X)
+      - pattern: subprocess.$FUNC(..., shell=True)
+      - pattern: subprocess.$FUNC("..." + $X, shell=True)
+
+  - id: python-pickle-loads
+    languages: [python]
+    severity: ERROR
+    message: Deserializing untrusted data via pickle (CWE-502).
+    metadata:
+      cwe: CWE-502
+      owasp: A08:2021 - Software and Data Integrity Failures
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: yaml.load(..., Loader=yaml.Loader)
+
+  # --- Crypto --------------------------------------------------------------
+  - id: python-md5-sha1
+    languages: [python]
+    severity: WARNING
+    message: Weak hash algorithm (CWE-327).
+    metadata:
+      cwe: CWE-327
+      owasp: A02:2021 - Cryptographic Failures
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+
+  - id: python-random-for-secrets
+    languages: [python]
+    severity: WARNING
+    message: random is not cryptographically secure (CWE-331).
+    metadata:
+      cwe: CWE-331
+      owasp: A02:2021 - Cryptographic Failures
+    pattern-either:
+      - pattern: random.random(...)
+      - pattern: random.randint(...)
+      - pattern: random.choice(...)
+
+  # --- XSS -----------------------------------------------------------------
+  - id: javascript-express-xss-res-render
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: User-controlled data rendered without escaping (CWE-79).
+    metadata:
+      cwe: CWE-79
+      owasp: A03:2021 - Injection
+    pattern-either:
+      - pattern: res.render(..., {..., ...$USER_INPUT})
+      - pattern: $APP.get(..., (req, res) => { res.send(req.query.$PARAM); })
+      - pattern: $APP.get(..., (req, res) => { res.send(req.body.$PARAM); })
+
+  - id: javascript-innerhtml
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Assignment to innerHTML enables stored/reflected XSS (CWE-79).
+    metadata:
+      cwe: CWE-79
+      owasp: A03:2021 - Injection
+    pattern: $EL.innerHTML = $X
+
+  - id: javascript-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval on dynamic input enables code injection (CWE-94).
+    metadata:
+      cwe: CWE-94
+      owasp: A03:2021 - Injection
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: javascript-child-process
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Shell command built from external input (CWE-78).
+    metadata:
+      cwe: CWE-78
+      owasp: A03:2021 - Injection
+    pattern-either:
+      - pattern: child_process.exec(...)
+      - pattern: require("child_process").exec(...)
+
+  - id: javascript-path-traversal
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: File path built from request input enables path traversal (CWE-22).
+    metadata:
+      cwe: CWE-22
+      owasp: A01:2021 - Broken Access Control
+    pattern-either:
+      - pattern: fs.readFile(req.$P.$X, ...)
+      - pattern: fs.readFileSync(req.$P.$X, ...)
+
+  # --- Java ----------------------------------------------------------------
+  - id: java-sqli-concat
+    languages: [java]
+    severity: ERROR
+    message: SQL query built by string concatenation (CWE-89).
+    metadata:
+      cwe: CWE-89
+      owasp: A03:2021 - Injection
+    pattern-either:
+      - pattern: |
+          $ST.execute("..." + $X)
+      - pattern: |
+          $ST.executeQuery("..." + $X)
+
+  - id: java-command-injection
+    languages: [java]
+    severity: ERROR
+    message: Runtime.exec on built command string (CWE-78).
+    metadata:
+      cwe: CWE-78
+      owasp: A03:2021 - Injection
+    pattern: Runtime.getRuntime().exec(...)
+
+  - id: java-hardcoded-password
+    languages: [java]
+    severity: WARNING
+    message: Hardcoded credential (CWE-798).
+    metadata:
+      cwe: CWE-798
+      owasp: A07:2021 - Identification and Authentication Failures
+    pattern-regex: (?i)(password|passwd|secret|api[_-]?key)\s*=\s*["'][^"']+["']

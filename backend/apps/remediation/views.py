@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 
 from django.db import transaction
 from rest_framework import permissions, status
@@ -253,9 +255,9 @@ class RemediateAllView(APIView):
         patched_count = 0
         skipped_count = 0
 
+        findings_by_file: dict[str, list[Finding]] = defaultdict(list)
         for finding in active_findings:
-            artifact = artifacts_by_path.get(finding.file_path)
-            if not artifact:
+            if finding.file_path not in artifacts_by_path:
                 skipped_count += 1
                 results.append(
                     {
@@ -266,53 +268,78 @@ class RemediateAllView(APIView):
                         "reason": "Artifact not found",
                     }
                 )
-                continue
+            else:
+                findings_by_file[finding.file_path].append(finding)
 
-            language = artifact.language or submission.language
-            current_source = working_sources[artifact.file_path]
+        def _generate_file_patches(path: str, file_findings: list[Finding]):
+            art = artifacts_by_path[path]
+            language = art.language or submission.language
+            source = working_sources[path]
+            outcomes = []
+            for finding in file_findings:
+                try:
+                    gen_patch = generate_patch(finding, source, language, max_retries=1)
+                    source = gen_patch.patch_result.source
+                    outcomes.append((finding, gen_patch, None))
+                except Exception as exc:
+                    outcomes.append((finding, None, str(exc)))
+            return path, source, outcomes
 
-            try:
-                gen_patch = generate_patch(finding, current_source, language)
-            except Exception as exc:
-                skipped_count += 1
+        file_batches: list[tuple[str, str, list]] = []
+        if findings_by_file:
+            max_workers = min(4, len(findings_by_file))
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                futures = [
+                    pool.submit(_generate_file_patches, path, flist)
+                    for path, flist in findings_by_file.items()
+                ]
+                for fut in futures:
+                    file_batches.append(fut.result())
+
+        for path, final_source, outcomes in file_batches:
+            file_changed = False
+            for finding, gen_patch, err in outcomes:
+                if err is not None or gen_patch is None:
+                    skipped_count += 1
+                    results.append(
+                        {
+                            "finding_id": str(finding.id),
+                            "cwe_id": finding.cwe_id,
+                            "file_path": finding.file_path,
+                            "status": "skipped",
+                            "reason": err or "Patch generation failed",
+                        }
+                    )
+                    continue
+
+                patch = Patch.objects.create(
+                    finding=finding,
+                    target_file=finding.file_path,
+                    search_block=gen_patch.search_block,
+                    replace_block=gen_patch.replace_block,
+                    explanation=gen_patch.explanation,
+                    status=PatchStatus.GENERATED,
+                )
+
+                if docker_available:
+                    verify_patch(patch)
+                    patch.refresh_from_db()
+
+                file_changed = True
+                patched_count += 1
                 results.append(
                     {
                         "finding_id": str(finding.id),
                         "cwe_id": finding.cwe_id,
                         "file_path": finding.file_path,
-                        "status": "skipped",
-                        "reason": str(exc),
+                        "status": "applied",
+                        "patch_id": str(patch.id),
+                        "patch_status": patch.status,
                     }
                 )
-                continue
-
-            patch = Patch.objects.create(
-                finding=finding,
-                target_file=finding.file_path,
-                search_block=gen_patch.search_block,
-                replace_block=gen_patch.replace_block,
-                explanation=gen_patch.explanation,
-                status=PatchStatus.GENERATED,
-            )
-
-            if docker_available:
-                verify_patch(patch)
-                patch.refresh_from_db()
-
-            # Mutate in-memory working source so subsequent findings in the same file stay consistent
-            working_sources[artifact.file_path] = gen_patch.patch_result.source
-            dirty_paths.add(artifact.file_path)
-            patched_count += 1
-            results.append(
-                {
-                    "finding_id": str(finding.id),
-                    "cwe_id": finding.cwe_id,
-                    "file_path": finding.file_path,
-                    "status": "applied",
-                    "patch_id": str(patch.id),
-                    "patch_status": patch.status,
-                }
-            )
+            if file_changed:
+                working_sources[path] = final_source
+                dirty_paths.add(path)
 
         if dirty_paths:
             with transaction.atomic():

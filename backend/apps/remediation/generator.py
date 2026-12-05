@@ -221,6 +221,55 @@ def build_retry_prompt(prompt: str, error: str) -> str:
     )
 
 
+def _align_search_block(
+    target_source: str, search_block: str, replace_block: str
+) -> tuple[str, str]:
+    """Recover the exact verbatim slice in `target_source` when an LLM differs only in CRLF or indentation."""
+    if not search_block or search_block in target_source:
+        return search_block, replace_block
+
+    # 1. Handle CRLF vs LF mismatch while keeping target_source's exact line endings
+    src_lines = target_source.splitlines(keepends=True)
+    src_plain = [ln.rstrip("\r\n") for ln in src_lines]
+    q_lines = [ln.rstrip("\r\n") for ln in search_block.splitlines()]
+    while q_lines and not q_lines[0].strip():
+        q_lines.pop(0)
+    while q_lines and not q_lines[-1].strip():
+        q_lines.pop()
+    if not q_lines:
+        return search_block, replace_block
+
+    n = len(q_lines)
+    exact_hits = [
+        i for i in range(len(src_plain) - n + 1) if src_plain[i : i + n] == q_lines
+    ]
+    if len(exact_hits) == 1:
+        idx = exact_hits[0]
+        verbatim = "".join(src_lines[idx : idx + n]).rstrip("\r\n")
+        return verbatim, replace_block
+
+    # 2. Handle minor leading/trailing whitespace differences uniquely per line
+    q_stripped = [ln.strip() for ln in q_lines]
+    src_stripped = [ln.strip() for ln in src_plain]
+    fuzzy_hits = [
+        i for i in range(len(src_stripped) - n + 1) if src_stripped[i : i + n] == q_stripped
+    ]
+    if len(fuzzy_hits) == 1:
+        idx = fuzzy_hits[0]
+        verbatim = "".join(src_lines[idx : idx + n]).rstrip("\r\n")
+        # If the LLM dropped leading indentation from search_block/replace_block, re-indent replace_block
+        first_src_indent = len(src_plain[idx]) - len(src_plain[idx].lstrip(" \t"))
+        first_q_indent = len(q_lines[0]) - len(q_lines[0].lstrip(" \t"))
+        if first_src_indent > first_q_indent and q_lines[0].strip():
+            pad = src_plain[idx][: first_src_indent - first_q_indent]
+            r_lines = replace_block.splitlines()
+            aligned_replace = "\n".join((pad + ln) if ln.strip() else ln for ln in r_lines)
+            return verbatim, aligned_replace
+        return verbatim, replace_block
+
+    return search_block, replace_block
+
+
 def generate_patch(
     finding,
     target_source: str,
@@ -256,6 +305,10 @@ def generate_patch(
                 raise PatchError("empty_search_block", "search_block must be a non-empty string")
             if replace_block is None or not isinstance(replace_block, str):
                 raise PatchError("invalid_patched_syntax", "replace_block must be a string")
+
+            search_block, replace_block = _align_search_block(
+                target_source, search_block, replace_block
+            )
 
             # Apply and validate syntax
             patch_result = apply_search_replace(

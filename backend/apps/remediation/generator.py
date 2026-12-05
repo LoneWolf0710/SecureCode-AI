@@ -197,7 +197,15 @@ def _deterministic_fallback_patch(finding, target_source: str, language: str) ->
 
 
 def build_patch_prompt(finding, target_source: str, language: str) -> str:
-    excerpt = target_source[:MAX_SOURCE_CHARS]
+    lines = target_source.splitlines()
+    if len(lines) > 90:
+        start = max(0, int(getattr(finding, "line_start", 1)) - 35)
+        end = min(len(lines), int(getattr(finding, "line_end", start + 1)) + 35)
+        header = "\n".join(lines[:20]) if start > 20 else ""
+        window = "\n".join(lines[start:end])
+        excerpt = (f"{header}\n# ...\n{window}" if header else window)[:MAX_SOURCE_CHARS]
+    else:
+        excerpt = target_source[:MAX_SOURCE_CHARS]
     target_path = finding.file_path
     return (
         f"Target file: {target_path}\n"
@@ -206,9 +214,9 @@ def build_patch_prompt(finding, target_source: str, language: str) -> str:
         f"Lines {finding.line_start}-{finding.line_end} in {finding.enclosing_symbol or '(top-level)'}\n"
         f"Explanation: {finding.explanation}\n"
         f"Exploit hypothesis: {finding.exploit_hypothesis}\n\n"
-        f"Source code excerpt from {target_path}:\n"
+        f"Source code excerpt from {target_path} (copy `search_block` verbatim from here):\n"
         f"```\n{excerpt}\n```\n\n"
-        "Generate the search-and-replace patch JSON object to remediate this defect."
+        "Generate the minimal search-and-replace patch JSON object to remediate this defect."
     )
 
 
@@ -286,7 +294,7 @@ def generate_patch(
     finding,
     target_source: str,
     language: str,
-    max_retries: int = 2,
+    max_retries: int = 1,
 ) -> GeneratedPatch:
     """Generate and validate a search-and-replace patch via LLM, with deterministic fallback."""
     if not llm_available():

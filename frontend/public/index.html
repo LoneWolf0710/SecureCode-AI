@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SecureCode AI</title>
+    <style>
+      :root {
+        --ink-base: #0b1420;
+        --ink-surface: #132233;
+        --ink-border: #24374a;
+        --signal-confirmed: #2dd4bf;
+        --signal-pending: #f5a623;
+      }
+      body {
+        margin: 0;
+        background: var(--ink-base);
+        color: #e6edf5;
+        font-family: "Work Sans", system-ui, sans-serif;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+      }
+      .card {
+        background: var(--ink-surface);
+        border: 1px solid var(--ink-border);
+        border-radius: 12px;
+        padding: 2.5rem 3rem;
+        max-width: 42rem;
+        line-height: 1.6;
+      }
+      code { color: var(--signal-confirmed); font-family: "IBM Plex Mono", monospace; }
+      .pending { color: var(--signal-pending); }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>SecureCode AI</h1>
+      <p>
+        Backend API is live at <code>/api/</code>. The React dashboard
+        (evidence trail, split-diff patch review, 5-axis scorecard radar)
+        arrives in <span class="pending">Phase 5</span>.
+      </p>
+      <p>Try: <code>POST /api/auth/login</code> &rarr; <code>POST /api/submissions</code></p>
+    </div>
+  </body>
+</html>

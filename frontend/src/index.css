@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Hope UI Light Theme (Extracted from HopeUI.sketch) */
+  :root {
+    --background: 228 33% 97%;       /* #F5F6FA */
+    --foreground: 221 31% 20%;       /* #232D42 */
+    --card: 0 0% 100%;               /* #FFFFFF */
+    --card-foreground: 221 31% 20%;  /* #232D42 */
+    --popover: 0 0% 100%;            /* #FFFFFF */
+    --popover-foreground: 221 31% 20%;
+    --primary: 230 79% 57%;          /* #3A57E8 Hope Blue */
+    --primary-foreground: 0 0% 100%; /* #FFFFFF */
+    --secondary: 226 100% 96%;       /* #EBEEFD Soft Blue Tint */
+    --secondary-foreground: 230 79% 57%;
+    --muted: 210 17% 93%;            /* #E9ECEF */
+    --muted-foreground: 223 14% 60%; /* #8A92A6 */
+    --accent: 183 92% 38%;           /* #08B1BA Hope Cyan */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 6 71% 44%;        /* #C03221 Hope Danger */
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 14% 91%;           /* #E3E7ED */
+    --input: 210 14% 89%;            /* #DEE2E6 */
+    --ring: 230 79% 57%;             /* #3A57E8 */
+    --radius: 0.5rem;                /* 8px Hope UI fixedRadius */
+
+    --chart-1: 230 79% 57%;          /* #3A57E8 */
+    --chart-2: 183 92% 38%;          /* #08B1BA */
+    --chart-3: 145 72% 36%;          /* #1AA053 */
+    --chart-4: 22 88% 53%;           /* #F16A1B */
+    --chart-5: 6 71% 44%;            /* #C03221 */
+
+    --sidebar: 0 0% 100%;            /* #FFFFFF */
+    --sidebar-foreground: 223 14% 60%; /* #8A92A6 */
+    --sidebar-primary: 230 79% 57%;  /* #3A57E8 */
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 226 100% 96%;  /* #EBEEFD */
+    --sidebar-accent-foreground: 230 79% 57%;
+    --sidebar-border: 210 14% 93%;   /* #EEEEEE */
+    --sidebar-ring: 230 79% 57%;
+  }
+
+  /* True Neutral Dark Grey Theme (Zero blue tint, high-contrast text) */
+  .dark {
+    --background: 0 0% 7%;            /* #121212 */
+    --foreground: 0 0% 96%;           /* #F5F5F5 */
+    --card: 0 0% 11%;                 /* #1C1C1C */
+    --card-foreground: 0 0% 96%;      /* #F5F5F5 */
+    --popover: 0 0% 12%;              /* #1F1F1F */
+    --popover-foreground: 0 0% 96%;
+    --primary: 224 85% 65%;           /* #5A82F5 crisp readable accent */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 16%;            /* #292929 */
+    --secondary-foreground: 0 0% 94%; /* #F0F0F0 */
+    --muted: 0 0% 16%;                /* #292929 */
+    --muted-foreground: 0 0% 70%;     /* #B3B3B3 */
+    --accent: 183 78% 42%;            /* #18B2BA */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 85% 63%;         /* #F15050 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 21%;               /* #363636 */
+    --input: 0 0% 23%;                /* #3B3B3B */
+    --ring: 224 85% 65%;
+    --radius: 0.5rem;
+
+    --chart-1: 224 85% 65%;
+    --chart-2: 183 80% 58%;
+    --chart-3: 145 68% 48%;
+    --chart-4: 24 88% 58%;
+    --chart-5: 0 85% 63%;
+
+    --sidebar: 0 0% 9%;               /* #171717 */
+    --sidebar-foreground: 0 0% 72%;   /* #B8B8B8 */
+    --sidebar-primary: 224 85% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 16%;       /* #292929 */
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 0 0% 19%;       /* #303030 */
+    --sidebar-ring: 224 85% 65%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased transition-colors duration-150;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+}
+
+/* Hope UI Signature Cards, Gradients & Surfaces */
+.hope-card {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 30px rgba(17, 38, 146, 0.05);
+}
+
+.dark .hope-card {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+.hope-header-gradient {
+  background: linear-gradient(90deg, #3B8AFF 0%, #0047B2 100%);
+}
+
+.dark .hope-header-gradient {
+  background: linear-gradient(135deg, #242426 0%, #161618 100%);
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.hope-primary-shadow {
+  box-shadow: 0 4px 12px rgba(58, 87, 232, 0.3);
+}
+
+.hope-sidebar-shadow {
+  box-shadow: 8px 0 32px rgba(17, 38, 146, 0.05);
+}
+
+.dark .hope-sidebar-shadow {
+  box-shadow: 8px 0 32px rgba(0, 0, 0, 0.25);
+}
+
+/* Clean Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary) / 0.5);
+}
+
+code, pre {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@keyframes border-beam {
+  100% {
+    offset-distance: 100%;
+  }
+}

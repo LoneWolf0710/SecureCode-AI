@@ -1,0 +1,106 @@
+# SecureCode AI — full local stack
+#   docker compose up --build
+# Services: Postgres · Redis · Django API · Celery worker · React dashboard
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: securecode
+      POSTGRES_USER: securecode
+      POSTGRES_PASSWORD: securecode
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U securecode"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend: &backend
+    build: ../backend
+    environment: &backend_env
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: change-me-in-production
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      POSTGRES_DB: securecode
+      POSTGRES_USER: securecode
+      POSTGRES_PASSWORD: securecode
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CELERY_TASK_ALWAYS_EAGER: "0"
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      # LLM providers (Phase 2) — set via .env if available
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Sandbox verification (Phase 3)
+      SANDBOX_NETWORK: none
+      SANDBOX_MEMORY: 512m
+      SANDBOX_CPUS: "1"
+      SANDBOX_TIMEOUT_SECONDS: "10"
+      SANDBOX_IMAGE_PYTHON: securecode/python-runner
+      SANDBOX_IMAGE_NODE: securecode/node-runner
+      SANDBOX_MAX_FINDINGS: "5"
+    volumes:
+      - ../backend:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+
+  celery:
+    build: ../backend
+    environment: *backend_env
+    volumes:
+      - ../backend:/app
+      # Sandbox verification (Phase 3) launches sibling containers through the
+      # Docker daemon, so the worker needs the host socket. This grants the
+      # worker root-equivalent access to the host: only run it on a host you
+      # control, and keep the queue authenticated in production.
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      backend:
+        condition: service_started
+    command: celery -A config worker --loglevel=info --concurrency=2
+
+  # Sandbox runner images. Build once, then run the worker:
+  #   docker compose --profile sandbox build
+  # They are not long-running services; `command` keeps compose from looping.
+  python-runner:
+    profiles: ["sandbox"]
+    build: ./sandbox-images/python-runner
+    image: securecode/python-runner
+    command: ["true"]
+    restart: "no"
+
+  node-runner:
+    profiles: ["sandbox"]
+    build: ./sandbox-images/node-runner
+    image: securecode/node-runner
+    command: ["true"]
+    restart: "no"
+
+  frontend:
+    build: ../frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

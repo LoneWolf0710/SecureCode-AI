@@ -218,7 +218,9 @@ def build_patch_prompt(finding, target_source: str, language: str) -> str:
         f"Exploit hypothesis: {finding.exploit_hypothesis}\n\n"
         f"Source code excerpt from {target_path} (copy `search_block` verbatim from here):\n"
         f"```\n{excerpt}\n```\n\n"
-        "Generate the minimal search-and-replace patch JSON object to remediate this defect."
+        "Generate the minimal search-and-replace patch JSON object to remediate this defect. "
+        "Make sure the flagged lines themselves are fixed (if an insecure import like `import pickle` "
+        "is flagged, remove or replace that import line too so static analyzers do not re-flag it)."
     )
 
 
